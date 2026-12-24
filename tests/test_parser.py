@@ -52,6 +52,18 @@ def test_skip_list_tolerates_a_missing_source(tmp_path):
     assert build_skip_list(hub, krkn) == {"WAIT_DURATION": "60"}
 
 
+def test_skip_list_keeps_per_source_defaults_isolated(tmp_path):
+    hub, krkn = _sources(
+        tmp_path,
+        env='export WAIT_DURATION="${WAIT_DURATION:-60}"\n',
+        krknctl='[{"variable": "WAIT_DURATION", "name": "wait-duration", "default": "1"}]',
+    )
+    assert build_skip_list(hub, krkn, source="krkn-hub") == {"WAIT_DURATION": "60"}
+    assert build_skip_list(hub, krkn, source="krknctl") == {"WAIT_DURATION": "1"}
+    with pytest.raises(ValueError, match="Unknown skip-list source"):
+        build_skip_list(hub, krkn, source="unknown")
+
+
 def test_require_sources_names_the_file_and_how_to_point_at_it(tmp_path):
     hub, krkn = _sources(tmp_path, env="")
     with pytest.raises(FileNotFoundError, match="KRKN_PATH"):

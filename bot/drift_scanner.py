@@ -96,10 +96,13 @@ def scenario_findings(scenario, krkn_hub_root, website_root, hub_url=_DEFAULT_HU
                       krkn_root="krkn"):
     krkn_hub_root, website_root = Path(krkn_hub_root), Path(website_root)
     scn_dir = krkn_hub_root / scenario
-    skip = build_skip_list(krkn_hub_root, krkn_root)
+    skips = {
+        source: build_skip_list(krkn_hub_root, krkn_root, source=source)
+        for source, _ in _SOURCES
+    }
     findings = []
     for source, filename in _SOURCES:
-        src = _source_params(scn_dir, source, filename, skip)
+        src = _source_params(scn_dir, source, filename, skips[source])
         if src is None:
             continue
         source_file = f"{hub_url}/{scenario}/{filename}"

@@ -57,6 +57,10 @@ def _published(website_root, scenario, source):
     return col("description"), col("type", _bare)
 
 
+def _has_param_file(website_root: Path, scenario: str, source: str) -> bool:
+    return (website_root / "data" / "params" / scenario / f"{source}.yaml").exists()
+
+
 def _emit_one(scenario, source, records, website_root, source_ref, scn, memo):
     out = website_root / "data" / "params" / scenario / f"{source}.yaml"
     prev = load_previous(out)
@@ -97,38 +101,40 @@ def run(scenario, krkn_hub_root, website_root, krkn_root: str | Path = "krkn",
     scn = krkn_hub_root / scenario
     if not scn.exists():
         raise ValueError(f"Scenario directory not found: {scn}")
-    skip = build_skip_list(krkn_hub_root, krkn_root)
+    env_skip = build_skip_list(krkn_hub_root, krkn_root, source="krkn-hub")
+    ctl_skip = build_skip_list(krkn_hub_root, krkn_root, source="krknctl")
     # Shared across both sources: a param on both tabs gets one description.
     gaps, memo = [], {}
 
     env_comments = {}
     if (scn / "env.sh").exists():
-        recs, excluded = _split(extract_env_params(scn / "env.sh"), skip)
+        recs, excluded = _split(extract_env_params(scn / "env.sh"), env_skip)
         gaps += [(scenario, "krkn-hub", name, EXCLUDED, reason, "")
                  for name, reason in excluded]
-        if recs:
-            # Only the inline comments: what env.sh itself says, before this tab
-            # resolves anything. The other tab borrows these below.
-            env_comments = {r.name: r.description for r in recs if r.description}
-            kctl = _krknctl_records(scn)
-            for r in recs:
-                match = kctl.get(r.name)
-                if match is None:
-                    continue
-                if not r.description and match.description:
-                    r.borrowed_description = match.description
-                if r.type is None:
-                    r.type = match.type
-                # env.sh has no grouping, so which table a param belongs on comes
-                # from krknctl. No group means shared: it renders on every table.
-                if r.group is None:
-                    r.group = match.group
+        if recs or _has_param_file(website_root, scenario, "krkn-hub"):
+            if recs:
+                # Only the inline comments: what env.sh itself says, before this tab
+                # resolves anything. The other tab borrows these below.
+                env_comments = {r.name: r.description for r in recs if r.description}
+                kctl = _krknctl_records(scn)
+                for r in recs:
+                    match = kctl.get(r.name)
+                    if match is None:
+                        continue
+                    if not r.description and match.description:
+                        r.borrowed_description = match.description
+                    if r.type is None:
+                        r.type = match.type
+                    # env.sh has no grouping, so which table a param belongs on comes
+                    # from krknctl. No group means shared: it renders on every table.
+                    if r.group is None:
+                        r.group = match.group
             gaps += _emit_one(scenario, "krkn-hub", recs, website_root, source_ref, scn, memo)
     if (scn / "krknctl-input.json").exists():
-        recs, excluded = _split(extract_krknctl_params(scn / "krknctl-input.json"), skip)
+        recs, excluded = _split(extract_krknctl_params(scn / "krknctl-input.json"), ctl_skip)
         gaps += [(scenario, "krknctl", name, EXCLUDED, reason, "")
                  for name, reason in excluded]
-        if recs:
+        if recs or _has_param_file(website_root, scenario, "krknctl"):
             # Symmetric with the borrow above. Without it a param described only
             # by an env.sh comment renders on one tab and blank on the other.
             for r in recs:
