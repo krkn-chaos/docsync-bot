@@ -240,17 +240,24 @@ def extract_krknctl_params(path: Path) -> list[ParamRecord]:
 
 
 
-def build_skip_list(krkn_hub_root, krkn_root) -> dict[str, str | None]:
+def build_skip_list(krkn_hub_root, krkn_root, source: str | None = None) -> dict[str, str | None]:
     """Global params and their defaults, for is_global().
+    When source is 'krkn-hub' or 'krknctl', only that source's global defaults
+    are included so differing defaults between sources do not overwrite each
+    other. When source is None, both sources are merged.
     Tolerant of a missing source so tests can use small fixtures; CLI entry
     points call require_sources() first."""
+    if source not in (None, "krkn-hub", "krknctl"):
+        raise ValueError(f"Unknown skip-list source: {source!r}")
     out: dict[str, str | None] = {}
-    env = Path(krkn_hub_root) / "env.sh"
-    if env.exists():
-        out |= {r.name: r.default for r in extract_env_params(env)}
-    ctl = Path(krkn_root) / "containers/krknctl-input.json"
-    if ctl.exists():
-        out |= {r.name: r.default for r in extract_krknctl_params(ctl)}
+    if source in (None, "krkn-hub"):
+        env = Path(krkn_hub_root) / "env.sh"
+        if env.exists():
+            out |= {r.name: r.default for r in extract_env_params(env)}
+    if source in (None, "krknctl"):
+        ctl = Path(krkn_root) / "containers/krknctl-input.json"
+        if ctl.exists():
+            out |= {r.name: r.default for r in extract_krknctl_params(ctl)}
     return out
 
 

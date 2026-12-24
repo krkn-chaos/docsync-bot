@@ -97,13 +97,14 @@ def run(scenario, krkn_hub_root, website_root, krkn_root: str | Path = "krkn",
     scn = krkn_hub_root / scenario
     if not scn.exists():
         raise ValueError(f"Scenario directory not found: {scn}")
-    skip = build_skip_list(krkn_hub_root, krkn_root)
+    env_skip = build_skip_list(krkn_hub_root, krkn_root, source="krkn-hub")
+    ctl_skip = build_skip_list(krkn_hub_root, krkn_root, source="krknctl")
     # Shared across both sources: a param on both tabs gets one description.
     gaps, memo = [], {}
 
     env_comments = {}
     if (scn / "env.sh").exists():
-        recs, excluded = _split(extract_env_params(scn / "env.sh"), skip)
+        recs, excluded = _split(extract_env_params(scn / "env.sh"), env_skip)
         gaps += [(scenario, "krkn-hub", name, EXCLUDED, reason, "")
                  for name, reason in excluded]
         if recs:
@@ -125,7 +126,7 @@ def run(scenario, krkn_hub_root, website_root, krkn_root: str | Path = "krkn",
                     r.group = match.group
             gaps += _emit_one(scenario, "krkn-hub", recs, website_root, source_ref, scn, memo)
     if (scn / "krknctl-input.json").exists():
-        recs, excluded = _split(extract_krknctl_params(scn / "krknctl-input.json"), skip)
+        recs, excluded = _split(extract_krknctl_params(scn / "krknctl-input.json"), ctl_skip)
         gaps += [(scenario, "krknctl", name, EXCLUDED, reason, "")
                  for name, reason in excluded]
         if recs:

@@ -315,3 +315,36 @@ def test_an_env_comment_reaches_the_krknctl_tab_too(tmp_path):
     for source in ("krkn-hub", "krknctl"):
         rows = _params(website, "node-scenarios", source)
         assert rows["FOO"]["description"] == "Seconds to wait before giving up", source
+
+
+def test_differing_global_defaults_do_not_leak_or_hide_overrides(tmp_path):
+    hub = _scn(
+        tmp_path,
+        "pod-scenarios",
+        env=(
+            'export WAIT_DURATION="${WAIT_DURATION:-60}"\n'
+            'export ALERTS_RUN_DURING="${ALERTS_RUN_DURING:-during}"\n'
+            'export LOCAL="${LOCAL:-x}"\n'
+        ),
+        krknctl=(
+            '[{"name": "wait-duration", "variable": "WAIT_DURATION", "default": "1", "type": "number"},'
+            ' {"name": "alerts-run-during", "variable": "ALERTS_RUN_DURING", "default": "", "type": "string"},'
+            ' {"name": "local", "variable": "LOCAL", "default": "x", "type": "string"}]'
+        ),
+    )
+    (hub / "env.sh").write_text(
+        'export WAIT_DURATION="${WAIT_DURATION:-60}"\n'
+        'export ALERTS_RUN_DURING="${ALERTS_RUN_DURING:-}"\n',
+        encoding="utf-8",
+    )
+    krkn = tmp_path / "krkn"
+    (krkn / "containers").mkdir(parents=True)
+    (krkn / "containers/krknctl-input.json").write_text(
+        '[{"name": "wait-duration", "variable": "WAIT_DURATION", "default": "1", "type": "number"},'
+        ' {"name": "alerts-run-during", "variable": "ALERTS_RUN_DURING", "default": "during", "type": "string"}]',
+        encoding="utf-8",
+    )
+    website = _site(tmp_path)
+    doc_bot.run(scenario="pod-scenarios", krkn_hub_root=hub, website_root=website, krkn_root=krkn)
+    assert set(_params(website, "pod-scenarios", "krkn-hub")) == {"ALERTS_RUN_DURING", "LOCAL"}
+    assert set(_params(website, "pod-scenarios", "krknctl")) == {"ALERTS_RUN_DURING", "LOCAL"}

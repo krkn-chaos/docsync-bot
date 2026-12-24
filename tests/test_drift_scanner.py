@@ -78,6 +78,23 @@ def test_a_global_the_scenario_overrides_is_not_skipped(tmp_path):
     assert [f.param for f in fs if f.source == "krkn-hub"] == ["WAIT_DURATION"]
 
 
+def test_krknctl_global_does_not_overwrite_krkn_hub_global_in_drift_scan(tmp_path):
+    hub, web = _mk(
+        tmp_path,
+        env='export WAIT_DURATION=${WAIT_DURATION:="60"}\n',
+        table="params: []\n",
+    )
+    (hub / "env.sh").write_text('export WAIT_DURATION=${WAIT_DURATION:="60"}\n', encoding="utf-8")
+    krkn = tmp_path / "krkn"
+    (krkn / "containers").mkdir(parents=True)
+    (krkn / "containers/krknctl-input.json").write_text(
+        '[{"name": "wait-duration", "variable": "WAIT_DURATION", "default": "1"}]',
+        encoding="utf-8",
+    )
+    fs = ds.scenario_findings("demo", hub, web, krkn_root=krkn)
+    assert [f for f in fs if f.source == "krkn-hub"] == []
+
+
 def test_format_report_structure_and_no_emdash(tmp_path):
     body = ds.format_report(_hub(tmp_path, env='export FOO=${FOO:="bar"}\n'))
     assert "—" not in body and "–" not in body and "→" not in body
